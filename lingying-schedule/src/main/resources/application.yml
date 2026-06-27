@@ -1,0 +1,167 @@
+spring:
+  application:
+    name: lingying-web
+  profiles:
+    active: dev
+  lifecycle:
+    timeout-per-shutdown-phase: 30s # 给尚未完成的任务留出 30 秒的处理时间
+  mvc:
+    async:
+      request-timeout: 600000
+server:
+  # 端口
+  port: 19100
+  shutdown: graceful
+  tomcat:
+    # 允许连接在空闲状态下保持的时间（毫秒）
+    connection-timeout: 600000
+    # 保持连接（Keep-Alive）的超时时间
+    keep-alive-timeout: 600000
+    # 一个连接最多处理多少个请求，-1 为不限制
+    max-keep-alive-requests: 100
+mybatis-plus:
+  global-config:
+    db-config:
+      logic-delete-field: isDeleted  # 全局逻辑删除的实体字段名(可选)
+      logic-delete-value: 1          # 逻辑已删除值(默认为 1)
+      logic-not-delete-value: 0      # 逻辑未删除值(默认为 0)
+      id-type: assign_id # 雪花ID
+      capital-mode: true
+    sequence:
+      worker-id: 1 # 机器ID (0-31)
+      datacenter-id: 1 # 数据中心ID (0-31)
+
+
+# 销售创作台 · 空镜 Seedance2.0 视频（t8star 异步 API，独立配置）
+sales:
+  creative:
+    # 销售创作口播/合成续跑防抖窗口（秒），避免集群多实例重复触发续跑
+    resume-debounce-seconds: 30
+    # PROCESSING 超过该分钟数且无空镜/口播进展时，补偿投 resume 并强制重跑分支
+    stale-processing-minutes: 10
+    # 空镜分支最长等待（分钟），超时后降级为无空镜交付口播成片（须小于 t8star 逐条兜底超时）
+    broll-branch-max-minutes: 28
+    # 空镜分支执行期间刷新 updatedAt 间隔（毫秒），避免补偿误判卡住并防止重复拉起空镜
+    broll-heartbeat-interval-ms: 120000
+  broll:
+    seedance2:
+      enabled: true
+      api-key: "${API_KEY:please-set-me}"
+      base-url: "https://ai.t8star.cn/v2/videos/generations"
+      model: "doubao-seedance-2-0-260128"
+      video-ratio: "9:16"
+      video-duration: 4
+      connect-timeout-ms: 30000
+      # 单次 HTTP 读超时（秒级轮询接口偶发慢响应，建议 180000）
+      read-timeout-ms: 180000
+      # 轮询 Read timed out 等瞬态 IO 每轮最多重试次数
+      poll-io-max-retries: 5
+      poll-io-retry-delay-ms: 3000
+      # 同时打 t8star 的并发上限，过大易触发大量超时
+      max-concurrent-api-calls: 4
+      poll-interval-ms: 10000
+      poll-max-wait-ms: 3600000
+      # 逐条兜底超时（安全余量），运行时实际生效值 = pollMaxWaitMs + max(此值 - pollMaxWaitMs, 600秒)，作为 pollMaxWaitMs 之上的兜底安全网
+      per-shot-timeout-ms: 4200000
+      # 0=不限制，由 LLM 根据口播内容决定空镜条数；>0 为绝对上限（防异常）
+      max-broll-shots-per-batch: 0
+    prompt:
+      # structured-v2：五维 shotBrief + 黄金语序；legacy：单段 videoPrompt 灰度回退
+      profile: structured-v2
+      log-weak-prompts: true
+      max-words: 120
+      blocked-phrases:
+        - "tear map"
+        - "ripping map"
+        - "tearing map"
+    asr:
+      enabled: true
+      timeout-sec: 300
+      oss-key-prefix: lingying/sales/broll-asr
+    ffmpeg:
+      enabled: true
+      command-timeout-sec: 900
+      default-width: 1080
+      default-height: 1920
+      oss-key-prefix: lingying/sales/broll-compose
+
+# 销售创作台空镜规划 LLM
+llm:
+  doubao:
+    api-key: "${API_KEY:please-set-me}"
+    model: "doubao-seed-2-0-pro-260215"
+    endpoint: "https://ark.cn-beijing.volces.com/api/v3/chat/completions"
+integration:
+  # AI 生成域路由（大模型/文生图/图生视频），与数字人域独立
+  ai:
+    provider: volc-ark
+  # 数字人域路由（训练/口播合成），与 AI 域独立
+  digital-human:
+    provider: duix
+    dh-gen-duix-stuck-minutes: 5
+    # 视频作品超时补偿阈值。销售创作任务（含图生视频+口播+空镜+合成）执行时间远超普通作品，
+    # 过短的阈值会导致补偿任务在任务正常执行期间就将其判定为"卡住"并误杀。
+    # 因此需要配置足够长的阈值，建议 >= 30 分钟（图生视频轮询最长 60 分钟 + 缓冲）
+    video-project-stuck-minutes: 30
+    # 无 thirdpartyTaskId 时，是否允许自动补偿续跑（建议开启）
+    video-project-auto-resume-without-task-id-enabled: true
+    # 无 taskId 自动续跑最大次数；超过后停止自动续跑，转用户手动重试
+    video-project-auto-resume-without-task-id-max-attempts: 3
+    # 自动续跑前置条件不足时，是否直接落失败并引导用户重试
+    video-project-fail-when-resume-prerequisites-missing: true
+    # 视频作品自动补偿续跑防抖窗口（秒），避免集群多实例重复投递
+    video-project-resume-debounce-seconds: 120
+    # 训练视频 trainingStatus=0 超时补偿阈值（分钟）
+    training-video-stuck-minutes: 15
+    training-video-auto-compensate-enabled: true
+    training-video-auto-compensate-max-attempts: 3
+    training-video-compensate-debounce-seconds: 120
+  # 火山方舟统一配置
+  doubao:
+    api-key: "${API_KEY:please-set-me}"
+    base-url: https://ark.cn-beijing.volces.com/api/v3
+    model-id: "doubao-seed-2-0-pro-260215"
+    timeout: 60
+    video-timeout: 300
+    default-image-size: 1920x1920
+    default-image-response-format: url
+    text-dh-video-duration-seconds: 15
+    text-dh-video-resolution: 720p
+    text-dh-video-generate-audio: true
+    text-dh-video-spoken-script: |
+      大家好，我是您的专属数字人。很高兴与您见面，接下来我会用清晰自然的声音为您服务。
+      愿我们的每一次沟通都顺畅高效，祝您今天心情愉快！
+    portable:
+      enabled: true
+      seedance2-model: doubao-seedance-2-0-260128
+      connect-timeout-ms: 30000
+      image-read-timeout-ms: 120000
+      video-read-timeout-ms: 180000
+      poll-interval-ms: 5000
+      poll-max-wait-ms: 3600000
+  gpt-image:
+    enabled: true
+    # 仅填网关域名；POST 自动拼 /v1/images/generations?async=true，GET 拼 /v1/images/tasks/{task_id}
+    base-url: ${GPT_IMAGE_BASE_URL:https://ai.t8star.cn}
+    api-key: ${GPT_IMAGE_API_KEY:${API_KEY:please-set-me}}
+    model: ${GPT_IMAGE_MODEL:gpt-image-2}
+    connect-timeout-ms: 120000
+    read-timeout-ms: 600000   # 10分钟（提交大包 data URI）
+    poll-interval-ms: 3000
+    poll-max-wait-ms: 600000   # 10分钟
+    poll-read-timeout-ms: 60000   # 单次轮询 GET 60秒
+    max-network-retries: 5
+    default-size: 1024x1536
+    default-quality: high
+    default-response-format: b64_json
+    default-optimize-prompt: 提升清晰度，修复模糊与噪点，保持人脸五官与发型一致，背景简洁干净
+    source-max-bytes: 10485760
+    # 源图 CDN/自定义域名需配置；本 OSS bucket 虚拟域名始终允许
+    allow-source-hosts: []
+    # 异步接口通常返回 url，需开启并按网关实际 CDN 域名配置
+    allow-result-url-fetch: true
+    allow-result-hosts:
+      - aiproxy.vip
+      - closeai.fans
+  duix:
+    api-key: duix-avatar-api-key-2026

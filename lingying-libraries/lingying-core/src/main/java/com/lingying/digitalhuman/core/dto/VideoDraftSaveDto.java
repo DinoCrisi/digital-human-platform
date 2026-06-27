@@ -1,0 +1,84 @@
+package com.lingying.digitalhuman.core.dto;
+
+import com.baomidou.mybatisplus.annotation.*;
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.ToString;
+
+import java.io.Serializable;
+import java.time.LocalDateTime;
+
+/**
+ * <p>
+ * 视频创作草稿表
+ * </p>
+ *
+ * @author codegen
+ * @since 2026-05-11
+ */
+@Getter
+@Setter
+@ToString
+@TableName("t_video_draft")
+@Schema(name = "VideoDraftSaveDto", description = "视频创作草稿表")
+public class VideoDraftSaveDto implements Serializable {
+
+    private static final long serialVersionUID = 1L;
+
+    /**
+     * 草稿/视频标题
+     */
+    @TableField("title")
+    @Schema(description = "草稿/视频标题")
+    private String title;
+
+    /**
+     * 选中的数字人ID
+     */
+    @TableField("digital_human_id")
+    @Schema(description = "选中的数字人ID")
+    private Long digitalHumanId;
+
+    /**
+     * 选中的音色ID
+     */
+    @TableField("voice_id")
+    @Schema(description = "选中的音色ID")
+    private Long voiceId;
+
+    /**
+     * 口播文案
+     */
+    @TableField("script_text")
+    @Schema(description = "口播文案")
+    private String scriptText;
+
+    /**
+     * 情感基调（参数待定）
+     */
+    @TableField("emotional_tone")
+    @Schema(description = "情感基调（参数待定）")
+    private String emotionalTone;
+
+    /**
+     * 语调
+     */
+    @TableField("voice_tone")
+    @Schema(description = "语调")
+    private String voiceTone;
+
+    /**
+     * 语速
+     */
+    @TableField("voice_speed")
+    @Schema(description = "语速")
+    private String voiceSpeed;
+
+    /**
+     * 预览视频URL
+     */
+    @TableField("video_url")
+    @Schema(description = "预览视频URL")
+    private String videoUrl;
+}

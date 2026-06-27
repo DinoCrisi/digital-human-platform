@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lingying.digitalhuman.tmpfeaturelimit.mapper.TmpUserFeatureLimitMapper">
+
+    <insert id="insertIfNotExists">
+        INSERT INTO t_tmp_user_feature_limit(user_id, feature_code, used_count, max_limit, create_time, update_time)
+        SELECT
+            #{userId},
+            #{featureCode},
+            0,
+            #{maxLimit},
+            NOW(),
+            NOW()
+        WHERE NOT EXISTS (
+            SELECT 1
+            FROM t_tmp_user_feature_limit
+            WHERE user_id = #{userId}
+              AND feature_code = #{featureCode}
+        )
+    </insert>
+
+    <select id="hasRemaining" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM (
+                SELECT
+                    COALESCE(SUM(used_count), 0) AS used_sum,
+                    COALESCE(MAX(max_limit), 0) AS max_val
+                FROM t_tmp_user_feature_limit
+                WHERE user_id = #{userId}
+                  AND feature_code = #{featureCode}
+            ) stats
+            WHERE stats.used_sum &lt; stats.max_val
+        )
+    </select>
+
+    <update id="tryConsumeOnce">
+        UPDATE t_tmp_user_feature_limit
+        SET
+            used_count = used_count + 1,
+            update_time = NOW()
+        WHERE id = (
+            SELECT id FROM (
+                SELECT id
+                FROM t_tmp_user_feature_limit
+                WHERE user_id = #{userId}
+                  AND feature_code = #{featureCode}
+                ORDER BY id ASC
+                LIMIT 1
+            ) t
+        )
+        AND (
+            SELECT used_sum FROM (
+                SELECT COALESCE(SUM(used_count), 0) AS used_sum
+                FROM t_tmp_user_feature_limit
+                WHERE user_id = #{userId}
+                  AND feature_code = #{featureCode}
+            ) _used
+        ) &lt; (
+            SELECT max_val FROM (
+                SELECT COALESCE(MAX(max_limit), 0) AS max_val
+                FROM t_tmp_user_feature_limit
+                WHERE user_id = #{userId}
+                  AND feature_code = #{featureCode}
+            ) _max
+        )
+    </update>
+
+    <update id="refundOne">
+        UPDATE t_tmp_user_feature_limit
+        SET used_count = used_count - 1,
+            update_time = NOW()
+        WHERE id = (
+            SELECT id FROM (
+                SELECT id
+                FROM t_tmp_user_feature_limit
+                WHERE user_id = #{userId}
+                  AND feature_code = #{featureCode}
+                  AND used_count &gt; 0
+                ORDER BY id ASC
+                LIMIT 1
+            ) t
+        )
+    </update>
+
+</mapper>

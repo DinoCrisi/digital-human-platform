@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lingying.digitalhuman.web.mapper.AssetDigitalHumanMapper">
+
+    <select id="dhList" resultType="com.lingying.digitalhuman.core.vo.AssetDigitalHumanVo">
+        SELECT
+        dh.id,
+        dvr.voice_id,
+        dh.`name`,
+        dh.gen_type,
+        dh.gender,
+        dh.age_group,
+        dh.occupation,
+        dh.`status`,
+        dh.cover_url,
+        dh.error_msg,
+        dh.is_public,
+        dh.training_video_url,
+        dh.thirdparty_id,
+        dh.ai_provider_code,
+        dh.dh_provider_code,
+        dh.voice_clone
+        FROM
+        t_asset_digital_human dh
+        LEFT JOIN t_asset_dh_voice_relation dvr
+        ON dvr.digital_human_id = dh.id
+        <if test="query.userId != null">
+            AND dvr.user_id = #{query.userId}
+        </if>
+
+        <if test="query.orderByUseCount != null and query.orderByUseCount == 1">
+            LEFT JOIN t_asset_dh_use_count duc
+            ON duc.digital_human_id = dh.id AND duc.user_id = #{query.userId} AND duc.is_deleted = 0
+        </if>
+
+        <where>
+            dh.is_deleted = 0
+            AND (dh.user_id = #{query.userId} OR dh.is_public = 1)
+
+            <if test="query.voiceId != null">
+                AND (dvr.voice_id != #{query.voiceId} OR dvr.voice_id IS NULL)
+            </if>
+
+            <if test="query.genType != null">
+                AND dh.gen_type = #{query.genType}
+            </if>
+
+            <if test="query.isPublic != null">
+                AND dh.is_public = #{query.isPublic}
+            </if>
+
+            <if test="query.gender != null">
+                AND dh.gender = #{query.gender}
+            </if>
+
+            <if test="query.ageRange != null">
+                AND dh.age_group = #{query.ageRange}
+            </if>
+
+            <if test="query.profession != null">
+                AND dh.occupation = #{query.profession}
+            </if>
+
+            <if test="query.status != null and query.status.size() > 0">
+                AND dh.`status` IN
+                <foreach collection="query.status" item="item" open="(" separator="," close=")">
+                    #{item}
+                </foreach>
+            </if>
+
+            <if test="query.name != null and query.name != ''">
+                AND dh.`name` LIKE CONCAT('%', #{query.name}, '%')
+            </if>
+        </where>
+
+        <choose>
+            <when test="query.orderByUseCount != null and query.orderByUseCount == 1">
+                ORDER BY duc.last_use_time DESC, duc.use_count DESC, dh.id DESC
+            </when>
+            <otherwise>
+                ORDER BY dh.id DESC
+            </otherwise>
+        </choose>
+    </select>
+
+    <select id="listByVoiceId" resultType="com.lingying.digitalhuman.core.vo.AssetDigitalHumanVo">
+        SELECT dh.id,
+               dvr.voice_id,
+               dh.`name`,
+               dh.gen_type,
+               dh.gender,
+               dh.age_group,
+               dh.occupation,
+               dh.`status`,
+               dh.cover_url,
+               dh.error_msg,
+               dh.is_public
+        FROM t_asset_digital_human dh
+                 LEFT JOIN t_asset_dh_voice_relation dvr
+                           ON dvr.digital_human_id = dh.id AND dvr.user_id = #{userId}
+        WHERE dh.user_id = #{userId}
+          AND dvr.voice_id = #{voiceId}
+    </select>
+
+    <select id="getVoById" resultType="com.lingying.digitalhuman.core.vo.AssetDigitalHumanVo">
+        SELECT dh.id,
+               dvr.voice_id,
+               dh.`name`,
+               dh.gen_type,
+               dh.gender,
+               dh.age_group,
+               dh.occupation,
+               dh.`status`,
+               dh.cover_url,
+               dh.error_msg,
+               dh.is_public,
+               dh.training_video_url,
+               dh.thirdparty_id,
+               dh.ai_provider_code,
+               dh.dh_provider_code,
+               dh.voice_clone
+        FROM t_asset_digital_human dh
+                 LEFT JOIN t_asset_dh_voice_relation dvr
+                           ON dvr.digital_human_id = dh.id AND dvr.user_id = #{userId}
+        WHERE dh.id = #{id}
+    </select>
+
+    <select id="recommendDh" resultType="com.lingying.digitalhuman.core.vo.AssetDigitalHumanVo">
+        SELECT
+        dh.id,
+        dh.`name`,
+        dh.gen_type,
+        dh.gender,
+        dh.age_group,
+        dh.occupation,
+        dh.`status`,
+        dh.cover_url,
+        dh.is_public,
+        duc.use_count,
+        duc.last_use_time,
+        dvr.voice_id
+        FROM
+        t_asset_digital_human dh
+        LEFT JOIN t_asset_dh_use_count duc
+        ON duc.digital_human_id = dh.id AND duc.user_id = #{userId} AND duc.is_deleted = 0
+        LEFT JOIN t_asset_dh_voice_relation dvr
+        ON dvr.digital_human_id = dh.id AND dvr.user_id = #{userId}
+        <where>
+            dh.is_deleted = 0
+            AND (dh.user_id = #{userId} OR dh.is_public = 1)
+            AND dh.`status` = 1
+            AND dh.thirdparty_id IS NOT NULL
+            AND dh.thirdparty_id != ''
+        </where>
+        ORDER BY
+        (CASE
+        WHEN duc.last_use_time = (
+        SELECT MAX(last_use_time)
+        FROM t_asset_dh_use_count
+        WHERE user_id = #{userId} AND is_deleted = 0
+        ) THEN 0
+        ELSE 1
+        END) ASC,
+        duc.use_count DESC,
+        dh.id DESC
+        LIMIT 3
+    </select>
+
+</mapper>

@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lingying.digitalhuman.web.mapper.AssetTrainingVideoMapper">
+
+    <select id="countByUserWithExistingFolder" resultType="long">
+        SELECT COUNT(atv.id)
+        FROM t_asset_training_video atv
+        INNER JOIN t_asset_training_folder atf ON atv.folder_id = atf.id
+        WHERE atv.user_id = #{userId}
+          AND atv.is_deleted = 0
+          AND atv.is_tmp = 0
+          AND atf.user_id = #{userId}
+          AND atf.is_deleted = 0
+    </select>
+
+    <select id="listVideo" resultType="com.lingying.digitalhuman.core.vo.AssetTrainingVideoVo">
+        SELECT
+            atv.id,
+            atv.voice_id AS voiceId,
+            av.name AS voiceName,
+            atv.folder_id AS folderId,
+            atf.name AS folderName,
+            atv.name,
+            atv.video_url AS videoUrl,
+            atv.duration,
+            atv.file_size AS fileSize,
+            atv.status,
+            atv.licensed_video_url AS licensedVideoUrl,
+            atv.error_msg AS errorMsg,
+            atv.training_status AS trainingStatus,
+            atv.created_at AS createdAt,
+            atv.updated_at AS updatedAt
+        FROM t_asset_training_video atv
+        LEFT JOIN t_asset_voice av
+            ON av.id = atv.voice_id
+            AND av.is_deleted = 0
+            AND av.is_tmp = 0
+            AND (av.user_id = atv.user_id OR (av.user_id = 0 AND av.is_public = 1))
+        LEFT JOIN t_asset_training_folder atf
+            ON atf.id = atv.folder_id
+            AND atf.is_deleted = 0
+            AND atf.user_id = atv.user_id
+        WHERE atv.is_deleted = 0
+          AND atv.is_tmp = 0
+          AND atv.user_id = #{query.userId}
+          AND atv.folder_id = #{query.folderId}
+        <if test="query.keyword != null and query.keyword != ''">
+            AND atv.name LIKE CONCAT('%', #{query.keyword}, '%')
+        </if>
+        <choose>
+            <when test="query.orderBy != null and query.orderBy == 2">
+                ORDER BY atv.updated_at ASC, atv.id ASC
+            </when>
+            <when test="query.orderBy != null and query.orderBy == 3">
+                ORDER BY atv.name ASC, atv.id ASC
+            </when>
+            <otherwise>
+                ORDER BY atv.updated_at DESC, atv.id DESC
+            </otherwise>
+        </choose>
+    </select>
+
+    <select id="findLongestTrainedVideoByFolder" resultType="com.lingying.digitalhuman.core.vo.AssetTrainingVideoVo">
+        SELECT
+            atv.id,
+            atv.voice_id AS voiceId,
+            av.name AS voiceName,
+            atv.folder_id AS folderId,
+            atf.name AS folderName,
+            atv.name,
+            atv.video_url AS videoUrl,
+            atv.duration,
+            atv.file_size AS fileSize,
+            atv.status,
+            atv.licensed_video_url AS licensedVideoUrl,
+            atv.error_msg AS errorMsg,
+            atv.training_status AS trainingStatus,
+            atv.thirdparty_id AS thirdpartyId,
+            atv.created_at AS createdAt,
+            atv.updated_at AS updatedAt
+        FROM t_asset_training_video atv
+        LEFT JOIN t_asset_voice av
+            ON av.id = atv.voice_id
+            AND av.is_deleted = 0
+            AND av.is_tmp = 0
+            AND (av.user_id = atv.user_id OR (av.user_id = 0 AND av.is_public = 1))
+        LEFT JOIN t_asset_training_folder atf
+            ON atf.id = atv.folder_id
+            AND atf.is_deleted = 0
+            AND atf.user_id = atv.user_id
+        WHERE atv.folder_id = #{folderId}
+          AND atv.user_id = #{userId}
+          AND atv.training_status = 1
+          AND atv.is_deleted = 0
+          AND atv.is_tmp = 0
+        ORDER BY atv.duration DESC, atv.updated_at DESC
+        LIMIT 1
+    </select>
+
+</mapper>
