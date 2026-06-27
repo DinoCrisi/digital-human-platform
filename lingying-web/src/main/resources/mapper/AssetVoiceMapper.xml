@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lingying.digitalhuman.web.mapper.AssetVoiceMapper">
+
+    <!-- 公共筛选：软删、非临时、名称模糊 -->
+    <sql id="listVoiceCandidateFilters">
+        AND v0.is_deleted = 0
+        AND v0.is_tmp = 0
+        <if test="query.name != null and query.name != ''">
+            AND v0.`name` LIKE CONCAT('%', #{query.name}, '%')
+        </if>
+    </sql>
+
+    <!--
+      按 isPublic 分路查询，避免 (user_id = ? OR user_id = 0) 导致索引失效：
+      - isPublic=1：公共音色，走 user_id=0 + is_public=1
+      - isPublic=0：当前用户私有音色，走 user_id=当前用户
+      - isPublic=null：UNION ALL 合并两路索引扫描
+    -->
+    <select id="listVoice" resultType="com.lingying.digitalhuman.core.vo.AssetVoiceVo">
+        SELECT v.id,
+               v.`name`,
+               v.description,
+               v.audio_url,
+               v.status,
+               v.is_public,
+               GROUP_CONCAT(dh.`name` SEPARATOR ',') AS digital_human_names,
+               GROUP_CONCAT(dh.id SEPARATOR ',') AS digital_human_ids
+        FROM (
+            <choose>
+                <when test="query.isPublic != null and query.isPublic == 1">
+                    SELECT v0.id, v0.created_at
+                    FROM t_asset_voice v0
+                    WHERE v0.user_id = 0
+                      AND v0.is_public = 1
+                    <include refid="listVoiceCandidateFilters"/>
+                </when>
+                <when test="query.isPublic != null and query.isPublic == 0">
+                    SELECT v0.id, v0.created_at
+                    FROM t_asset_voice v0
+                    WHERE v0.user_id = #{query.userId}
+                      AND v0.is_public = 0
+                    <include refid="listVoiceCandidateFilters"/>
+                </when>
+                <otherwise>
+                    SELECT v0.id, v0.created_at
+                    FROM t_asset_voice v0
+                    WHERE v0.user_id = #{query.userId}
+                      AND v0.is_public = 0
+                    <include refid="listVoiceCandidateFilters"/>
+                    UNION ALL
+                    SELECT v0.id, v0.created_at
+                    FROM t_asset_voice v0
+                    WHERE v0.user_id = 0
+                      AND v0.is_public = 1
+                    <include refid="listVoiceCandidateFilters"/>
+                </otherwise>
+            </choose>
+        ) candidates
+        INNER JOIN t_asset_voice v ON v.id = candidates.id
+        LEFT JOIN t_asset_dh_voice_relation dvr ON dvr.voice_id = v.id AND dvr.user_id = #{query.userId}
+        LEFT JOIN t_asset_digital_human dh ON dvr.digital_human_id = dh.id AND dh.is_deleted = 0
+        GROUP BY v.id
+        ORDER BY v.created_at DESC
+    </select>
+</mapper>

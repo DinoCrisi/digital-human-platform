@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lingying.digitalhuman.schedule.mapper.AssetDigitalHumanMapper">
+
+    <select id="getVoById" resultType="com.lingying.digitalhuman.core.vo.AssetDigitalHumanVo">
+        SELECT dh.id,
+               dvr.voice_id,
+               dh.`name`,
+               dh.gen_type,
+               dh.gender,
+               dh.age_group,
+               dh.occupation,
+               dh.`status`,
+               dh.cover_url,
+               dh.error_msg,
+               dh.is_public,
+               dh.training_video_url,
+               dh.thirdparty_id,
+               dh.ai_provider_code,
+               dh.dh_provider_code,
+               dh.voice_clone
+        FROM t_asset_digital_human dh
+                 LEFT JOIN t_asset_dh_voice_relation dvr
+                           ON dvr.digital_human_id = dh.id AND dvr.user_id = #{userId}
+        WHERE dh.id = #{id}
+    </select>
+</mapper>

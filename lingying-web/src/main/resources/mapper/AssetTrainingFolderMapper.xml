@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lingying.digitalhuman.web.mapper.AssetTrainingFolderMapper">
+
+    <select id="listFolder" resultType="com.lingying.digitalhuman.core.vo.AssetTrainingFolderVo">
+        SELECT
+        atf.id,
+        atf.name,
+        atf.licensed_video_url,
+        atf.is_default AS isDefault,
+        atf.created_at,
+        atf.updated_at,
+        COUNT(atv.id) AS totalItems
+        FROM t_asset_training_folder atf
+        LEFT JOIN t_asset_training_video atv
+        ON atf.id = atv.folder_id AND atv.is_deleted = 0 AND atv.is_tmp = 0 AND atv.user_id = #{query.userId}
+        WHERE
+        atf.user_id = #{query.userId}
+        AND atf.is_deleted = 0
+        <if test="query.keyword != null and query.keyword != ''">
+            AND atf.name LIKE CONCAT('%', #{query.keyword}, '%')
+        </if>
+        GROUP BY atf.id, atf.created_at, atf.name, atf.licensed_video_url, atf.is_default, atf.updated_at
+        ORDER BY (COUNT(atv.id) > 0) DESC, atf.created_at DESC
+    </select>
+
+</mapper>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lingying.digitalhuman.schedule.mapper.AssetDhUseCountMapper">
+
+    <insert id="batchUpsertUseCount">
+        INSERT INTO t_asset_dh_use_count
+        (id, digital_human_id, user_id, use_count, last_use_time, created_at, update_at, is_deleted)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.id}, #{item.digitalHumanId}, #{item.userId}, #{item.useCount}, #{item.lastUseTime}, NOW(), NOW(), 0)
+        </foreach>
+        ON DUPLICATE KEY UPDATE
+        <!-- 次数采用相对增量，不论乱序，只增不减 -->
+        use_count = use_count + VALUES(use_count),
+
+        <!-- 核心：时间采用乐观判断，只有传进来的时间更大时才覆盖 -->
+        last_use_time = CASE
+        WHEN last_use_time IS NULL THEN VALUES(last_use_time)
+        WHEN last_use_time &lt; VALUES(last_use_time) THEN VALUES(last_use_time)
+        ELSE last_use_time
+        END,
+        update_at = NOW()
+    </insert>
+
+</mapper>
